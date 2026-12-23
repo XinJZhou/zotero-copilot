@@ -31,6 +31,43 @@ function runtime({ abortController = true } = {}) {
 	return { c, scope, errors };
 }
 
+test("Zotero 11 moves the sidebar between library views and supports reader-only windows", () => {
+	const { c, scope } = runtime();
+	let notify;
+	scope.Zotero.Notifier = { registerObserver(observer) { notify = observer.notify; return 1; } };
+	const view = () => {
+		const content = {}, nav = {};
+		return { nav, querySelector: selector => selector.includes("sidenav") ? nav : content };
+	};
+	const tabs = { selectedID: "pdf", selectedType: "reader" };
+	const views = { a: view(), b: view() };
+	const window = { Zotero_Tabs: tabs, ZoteroPane: { getLibraryView: id => views[id] } };
+	const state = { window, doc: view(), sidebarSelected: true, messages: { scrollTop: 30 }, input: {} };
+	const removed = [];
+	c.createSidebarDock = (_, content, nav, kind) => ({
+		content, nav, kind, wrapper: {}, host: { hasAttribute: () => false }, page: { append() {} }
+	});
+	c.removeSidebarDock = dock => removed.push(dock.nav);
+	c.getCurrentReaderPDFAttachment = () => ({});
+	for (const name of ["setDockActive", "watchReadingSelection", "refreshCurrentItemFromSelection",
+		"updateContextButtonVisibility", "renderProfileMenu", "renderSessionMenu", "setComposerInputHeight"]) {
+		c[name] = () => {};
+	}
+	c.attachSidebar(state);
+	assert.equal(state.activeDock.kind, "reader");
+	tabs.selectedType = "library";
+	for (const id of ["a", "b", "a"]) {
+		tabs.selectedID = id;
+		notify("select", "tab", [id]);
+		notify("load", "tab", [id]);
+		assert.equal(state.activeDock.nav, views[id].nav);
+	}
+	assert.deepEqual(removed, [views.a.nav, views.b.nav]);
+	delete window.ZoteroPane.getLibraryView;
+	notify("select", "tab", ["a"]);
+	assert.equal(state.activeDock.nav, state.doc.nav);
+});
+
 test("Zotero 10 library searches use plural selection without calling the legacy getter", async () => {
 	const { c, scope } = runtime();
 	let searchedLibraryID;

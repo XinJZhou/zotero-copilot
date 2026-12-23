@@ -2,12 +2,12 @@
 
 ## Overview
 
-This repository contains a Zotero 8–10 plugin that adds a Copilot page to the existing right-hand pane in the Zotero library and tabbed PDF reader.
+This repository contains a Zotero 8–11 plugin that adds a Copilot page to the existing right-hand pane in the Zotero library and tabbed PDF reader.
 
 Current plugin identity:
 
 - Add-on ID: `zotero-copilot@example.com`
-- Current version: `0.3.47`
+- Current version: `0.3.48`
 - Author: `XinJZhou`
 - GitHub repo: `https://github.com/XinJZhou/zotero-copilot`
 
@@ -484,10 +484,10 @@ Default pref declarations.
 
 ## Current Status Summary
 
-As of version `0.3.47`:
+As of version `0.3.48`:
 
 - `build.ps1` packages the current manifest version as `dist\\zotero-copilot-<version>.xpi`.
-- Zotero `8.0` through `10.0.*` are supported. Library tools prefer `getSelectedLibraryIDs()` on Zotero 10 and retain the singular fallback for Zotero 8/9; selections spanning libraries require an explicit single-library selection.
+- Zotero `8.0` through `11.0.*` are supported. Library tools prefer `getSelectedLibraryIDs()` on Zotero 10 and retain the singular fallback for Zotero 8/9; selections spanning libraries require an explicit single-library selection.
 - Send/stop failures restore the composer, background titles preserve later edits, and stale request callbacks cannot replace a newer turn
 - Outbound message context shares a serialized-character budget with source deduplication and trimming notices
 - Syntax and regression checks run on branch pushes, pull requests, and tagged releases

@@ -1,7 +1,7 @@
 {
 	"manifest_version": 2,
 	"name": "Zotero Copilot",
-	"version": "0.3.47",
+	"version": "0.3.48",
 	"description": "Chat with Zotero items and keep reading notes and independent conversations in local storage.",
 	"author": "XinJZhou",
 	"homepage_url": "https://github.com/XinJZhou/zotero-copilot",
@@ -15,7 +15,7 @@
 			"id": "zotero-copilot@example.com",
 			"update_url": "https://raw.githubusercontent.com/XinJZhou/zotero-copilot/main/updates.json",
 			"strict_min_version": "8.0",
-			"strict_max_version": "10.0.*"
+			"strict_max_version": "11.0.*"
 		}
 	}
 }

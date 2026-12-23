@@ -168,40 +168,55 @@ ZoteroCopilot = {
 	attachSidebar(state) {
 		const { window, doc } = state;
 		const attach = () => {
-			const libraryContent = doc.getElementById("zotero-item-pane-content");
-			const libraryNav = doc.getElementById("zotero-view-item-sidenav");
-			const readerContent = doc.getElementById("zotero-context-pane-deck");
-			const readerNav = doc.getElementById("zotero-context-pane-sidenav");
-			if (!libraryContent || !libraryNav || !readerContent || !readerNav) return false;
-			state.libraryDock = this.createSidebarDock(state, libraryContent, libraryNav, "library");
-			state.readerDock = this.createSidebarDock(state, readerContent, readerNav, "reader");
-			state.sidebarTabObserver = Zotero.Notifier.registerObserver({
-				notify: (action, _type, ids) => {
-					if (["select", "load"].includes(action) && ids.includes(window.Zotero_Tabs?.selectedID)) {
-						this.updateSidebarDock(state);
-					}
-				}
-			}, ["tab"], "zotero-copilot-sidebar", 30);
+			// Zotero 11 has one item pane per library tab and reader-only windows.
+			const tabs = window.Zotero_Tabs;
+			const library = tabs?.selectedIsLibrary ?? (tabs?.selectedType === "library");
+			const pane = window.ZoteroPane;
+			let root = doc;
+			if (library && pane?.getLibraryView) {
+				root = pane.getLibraryView(tabs.selectedID);
+				if (!root) return false;
+			}
+			const content = root.querySelector(library ? "#zotero-item-pane-content" : "#zotero-context-pane-deck");
+			const nav = root.querySelector(library ? "#zotero-view-item-sidenav" : "#zotero-context-pane-sidenav");
+			if (!content || !nav) return false;
+			const key = library ? "libraryDock" : "readerDock";
+			const old = state[key];
+			if (old?.nav !== nav || old.content !== content) {
+				state[key] = this.createSidebarDock(state, content, nav, library ? "library" : "reader");
+			}
 			this.updateSidebarDock(state);
+			if (old && old !== state[key]) this.removeSidebarDock(old);
 			return true;
 		};
-		if (attach()) return;
-		state.sidebarMountObserver = new window.MutationObserver(() => {
-			if (attach()) state.sidebarMountObserver.disconnect();
-		});
-		state.sidebarMountObserver.observe(doc.documentElement, { childList: true, subtree: true });
+		const refresh = () => {
+			state.sidebarMountObserver?.disconnect();
+			if (attach()) return;
+			state.sidebarMountObserver ??= new window.MutationObserver(refresh);
+			state.sidebarMountObserver.observe(doc.documentElement, { childList: true, subtree: true });
+		};
+		state.sidebarTabObserver = Zotero.Notifier.registerObserver({
+			notify: (action, _type, ids) => {
+				if (["select", "load"].includes(action) && ids.includes(window.Zotero_Tabs?.selectedID)) refresh();
+			}
+		}, ["tab"], "zotero-copilot-sidebar", 30);
+		refresh();
+	},
+
+	removeSidebarDock(dock) {
+		dock.observer.disconnect();
+		dock.nav.removeEventListener("click", dock.onNativeTab, true);
+		dock.nav.removeEventListener("keydown", dock.onNativeTab, true);
+		dock.page.remove();
+		dock.wrapper.remove();
 	},
 
 	detachSidebar(state) {
 		state.sidebarMountObserver?.disconnect();
 		if (state.sidebarTabObserver) Zotero.Notifier.unregisterObserver(state.sidebarTabObserver);
 		for (const dock of [state.libraryDock, state.readerDock].filter(Boolean)) {
-			dock.observer.disconnect();
-			dock.nav.removeEventListener("click", dock.onNativeTab, true);
-			dock.nav.removeEventListener("keydown", dock.onNativeTab, true);
 			if (state.activeDock === dock) this.setDockActive(dock, false);
-			dock.page.remove();
-			dock.wrapper.remove();
+			this.removeSidebarDock(dock);
 		}
 	},
 
@@ -226,7 +241,7 @@ ZoteroCopilot = {
 		};
 		placeTab();
 
-		const dock = { kind, host: content.parentElement, nav, page, wrapper, button };
+		const dock = { kind, content, host: content.parentElement, nav, page, wrapper, button };
 		button.addEventListener("click", () => {
 			if (state.activeDock === dock && dock.host.getAttribute("collapsed") === "true") {
 				this.expandSidebarDock(state, dock);
@@ -291,10 +306,11 @@ ZoteroCopilot = {
 
 	updateSidebarDock(state) {
 		const { window, libraryDock, readerDock } = state;
-		if (!libraryDock || !readerDock) return;
-		const library = window.Zotero_Tabs?.selectedType === "library";
+		const tabs = window.Zotero_Tabs;
+		const library = tabs?.selectedIsLibrary ?? (tabs?.selectedType === "library");
+		if (library ? !libraryDock : !readerDock) return;
 		const pdf = !library && this.getCurrentReaderPDFAttachment(window);
-		readerDock.wrapper.hidden = !pdf;
+		if (readerDock) readerDock.wrapper.hidden = !pdf;
 		const dock = state.sidebarSelected ? (library ? libraryDock : pdf ? readerDock : null) : null;
 		const previous = state.activeDock;
 		if (dock !== previous) {
@@ -3105,7 +3121,7 @@ ZoteroCopilot = {
 		return `
 			[data-zotero-copilot] > #zotero-item-pane-content,
 			[data-zotero-copilot] > #zotero-context-pane-deck,
-			#zotero-item-pane[collapsed="true"] > .zc-sidebar-page,
+			item-pane[collapsed="true"] > .zc-sidebar-page,
 			#zotero-context-pane[collapsed="true"] .zc-sidebar-page,
 			.zc-sidebar-page[hidden],
 			.zc-sidebar-tab-wrapper[hidden] { display:none !important; }
